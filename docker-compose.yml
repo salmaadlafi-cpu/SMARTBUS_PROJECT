@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: smartbus_db
+    environment:
+      POSTGRES_DB: smartbus_db
+      POSTGRES_USER: smartbus
+      POSTGRES_PASSWORD: smartbus123
+    ports: 
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartbus -d smartbus_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smartbus_api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://smartbus:smartbus123@db:5432/smartbus_db
+      SECRET_KEY: smartbus-super-secret-key-changez-moi-en-prod!!
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 60
+      BUS_UPDATE_INTERVAL_SECONDS: 5
+      RETARD_SEUIL_MINUTES: 10
+      SIMULATE_BUSES: "true"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    image: python:3.12-slim
+    container_name: smartbus_frontend
+    working_dir: /site
+    command: ["python", "-m", "http.server", "8080", "--bind", "0.0.0.0"]
+    volumes:
+      - ./:/site:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

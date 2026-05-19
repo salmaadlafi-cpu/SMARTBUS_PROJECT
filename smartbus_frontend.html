@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SmartBus Beni Mellal</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIINfQJBCf5lZlI1hd8tS1y4AmXRe8tQ9go="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --panel-soft: #f8fafc;
+      --text: #172033;
+      --muted: #667085;
+      --line: #d9e0ea;
+      --brand: #1769e0;
+      --ok: #10845b;
+      --warn: #c96a08;
+      --danger: #c2410c;
+      --shadow: 0 12px 34px rgba(23, 32, 51, .08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #09111f;
+        --panel: #111b2b;
+        --panel-soft: #0d1726;
+        --text: #edf4ff;
+        --muted: #9fb0c8;
+        --line: #27364d;
+        --shadow: 0 14px 36px rgba(0, 0, 0, .25);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 { font-size: clamp(25px, 3vw, 34px); }
+    h2 { font-size: 20px; }
+    h3 { font-size: 16px; }
+    p { color: var(--muted); line-height: 1.5; }
+
+    button, input {
+      font: inherit;
+      border-radius: 8px;
+    }
+
+    button {
+      border: 0;
+      background: var(--brand);
+      color: white;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button.secondary {
+      background: var(--panel-soft);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      padding: 11px 12px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: color-mix(in srgb, var(--brand) 70%, var(--line));
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      width: 264px;
+      min-height: 100vh;
+      padding: 18px 14px;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 8px 10px 18px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      background: var(--brand);
+      color: white;
+      font-weight: 900;
+    }
+
+    .brand h1 { font-size: 22px; }
+    .brand p { font-size: 13px; }
+
+    .nav {
+      display: grid;
+      gap: 6px;
+    }
+
+    .nav button {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 12px;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid transparent;
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .nav button:hover,
+    .nav button.active {
+      background: color-mix(in srgb, var(--brand) 12%, var(--panel));
+      border-color: color-mix(in srgb, var(--brand) 24%, var(--line));
+    }
+
+    .nav .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--line);
+    }
+
+    .nav button.active .dot { background: var(--brand); }
+
+    .sidebar-footer {
+      margin-top: 18px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-soft);
+    }
+
+    .content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 18px clamp(16px, 4vw, 42px);
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(14px);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    main {
+      padding: 22px clamp(16px, 4vw, 42px) 42px;
+    }
+
+    .view { display: none; }
+    .view.active { display: grid; gap: 18px; }
+
+    .view-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(320px, .72fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .stat {
+      display: grid;
+      gap: 10px;
+      min-height: 124px;
+    }
+
+    .stat strong {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .stat small {
+      color: var(--muted);
+    }
+
+    .map {
+      min-height: 560px;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--brand) 8%, var(--panel));
+      border-radius: 8px;
+    }
+
+    .marker {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      color: white;
+      font-weight: 900;
+      border: 2px solid white;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .22);
+    }
+
+    .bus { background: var(--ok); }
+    .bus.delayed { background: var(--warn); }
+    .stop {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--brand);
+      cursor: pointer;
+    }
+
+    .leaflet-popup-content { color: #172033; }
+
+    .list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    .row-main {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .row-main span,
+    .row-main p {
+      overflow-wrap: anywhere;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 28px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--brand) 12%, var(--panel));
+      color: var(--text);
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .badge.ok { background: color-mix(in srgb, var(--ok) 16%, var(--panel)); }
+    .badge.warn { background: color-mix(in srgb, var(--warn) 18%, var(--panel)); }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .toolbar input { max-width: 360px; }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--panel-soft);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .empty-state {
+      display: grid;
+      gap: 8px;
+      padding: 18px;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      background: var(--panel-soft);
+    }
+
+    .route-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+    }
+
+    .route-result {
+      margin-top: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+    }
+
+    .timeline-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--brand);
+      margin-left: 4px;
+    }
+
+    .chat {
+      display: grid;
+      gap: 10px;
+      min-height: 380px;
+      max-height: 55vh;
+      overflow: auto;
+      padding: 4px;
+    }
+
+    .bubble {
+      width: fit-content;
+      max-width: 84%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--brand) 12%, var(--panel));
+    }
+
+    .bubble.user {
+      justify-self: end;
+      background: var(--brand);
+      color: white;
+    }
+
+    .form {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .app-shell { display: block; }
+      .sidebar {
+        position: sticky;
+        z-index: 10;
+        top: 0;
+        width: 100%;
+        min-height: auto;
+        padding: 10px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand, .sidebar-footer { display: none; }
+      .nav {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+      }
+      .nav button { white-space: nowrap; }
+      header { align-items: flex-start; flex-direction: column; }
+      .grid-3, .grid-2, .route-form { grid-template-columns: 1fr; }
+      .map { min-height: 420px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">SB</div>
+        <div>
+          <h1>SmartBus</h1>
+          <p>Transport urbain intelligent</p>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Main modules">
+        <button class="active" type="button" data-view="overview"><span class="dot"></span>Accueil</button>
+        <button type="button" data-view="live-map"><span class="dot"></span>Carte</button>
+        <button type="button" data-view="eta"><span class="dot"></span>Arrivées IA</button>
+        <button type="button" data-view="stops"><span class="dot"></span>Arrêts</button>
+        <button type="button" data-view="search"><span class="dot"></span>Recherche</button>
+        <button type="button" data-view="route"><span class="dot"></span>Itinéraire</button>
+        <button type="button" data-view="passenger"><span class="dot"></span>Mes trajets</button>
+        <button type="button" data-view="chatbot"><span class="dot"></span>Assistant</button>
+      </nav>
+      <div class="sidebar-footer">
+        <p>Service SmartBus</p>
+        <strong id="apiStatus">Disponible</strong>
+      </div>
+    </aside>
+
+    <div class="content">
+      <header>
+        <div>
+          <h1 id="pageTitle">Accueil</h1>
+          <p id="pageSubtitle">Trouvez le bus, l'heure d'arrivée et le meilleur trajet à Beni Mellal.</p>
+        </div>
+        <div class="header-actions">
+          <span class="badge ok" id="lastUpdated">En direct</span>
+          <button class="secondary" id="refreshBtn" type="button">Actualiser</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="view active" id="view-overview">
+          <div class="grid-3">
+            <article class="card stat">
+              <p>Bus proches</p>
+              <strong id="busCount">0</strong>
+              <small>Mise à jour toutes les 5 secondes</small>
+            </article>
+            <article class="card stat">
+              <p>Arrêts proches</p>
+              <strong id="stopCount">0</strong>
+              <small>Arrêts disponibles autour de vous</small>
+            </article>
+            <article class="card stat">
+              <p>Retards</p>
+              <strong id="delayCount">0</strong>
+              <small>Détection selon la vitesse</small>
+            </article>
+          </div>
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Bus autour de vous</h2>
+                  <p>Les bus actuellement en service sur les lignes proches.</p>
+                </div>
+                <span class="badge" id="lineCount">0 lignes</span>
+              </div>
+              <div class="list" id="fleetList"></div>
+            </section>
+            <section class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Résumé de votre trajet</h2>
+                  <p>Informations utiles avant de partir.</p>
+                </div>
+              </div>
+              <div class="list" id="overviewList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-live-map">
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2>Carte en direct</h2>
+                <p>Position des bus et des arrêts à Beni Mellal.</p>
+              </div>
+              <span class="badge ok">OpenStreetMap</span>
+            </div>
+            <div class="map" id="map"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-eta">
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Arrivées avec IA</h2>
+                  <p>Comparez l'estimation classique avec la prédiction intelligente.</p>
+                </div>
+              </div>
+              <div id="etaPanel">
+                <p>Sélectionnez un arrêt pour calculer l'arrivée du prochain bus.</p>
+              </div>
+            </section>
+            <section class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Choisir un arrêt</h2>
+                  <p>Consultez le prochain bus et le temps d'attente estimé.</p>
+                </div>
+              </div>
+              <div class="list" id="etaStopsList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="view-stops">
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2>Arrêts proches</h2>
+                <p>Liste des arrêts avec ligne, distance et accès rapide aux arrivées.</p>
+              </div>
+            </div>
+            <div class="list" id="stopsList"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-search">
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2>Recherche</h2>
+                <p>Trouvez rapidement une ligne ou un arrêt.</p>
+              </div>
+            </div>
+            <div class="toolbar">
+              <input id="searchInput" placeholder="Rechercher ENSA, L1, Gare..." />
+              <button id="searchBtn" type="button">Rechercher</button>
+            </div>
+            <div class="chip-row" id="searchHistory"></div>
+            <div class="list" id="searchResults" style="margin-top: 14px;"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-route">
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2>Planifier un itinéraire</h2>
+                <p>Obtenez le meilleur trajet avec durée, arrêts et correspondances.</p>
+              </div>
+            </div>
+            <div class="route-form">
+              <input id="startInput" value="Centre Ville" placeholder="Départ" />
+              <input id="destinationInput" value="ENSA Beni Mellal" placeholder="Destination" />
+              <button id="routeBtn" type="button">Planifier</button>
+            </div>
+            <div class="route-result" id="routeResult"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-passenger">
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2>Mes trajets</h2>
+                <p>Favoris, historique et alertes importantes.</p>
+              </div>
+            </div>
+            <div class="list" id="dashboardList"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-chatbot">
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2>Assistant SmartBus</h2>
+                <p>Posez une question sur les lignes, les arrêts ou les retards.</p>
+              </div>
+            </div>
+            <div class="chat" id="chat">
+              <div class="bubble">Exemple: Quel bus va à ENSA ?</div>
+            </div>
+            <div class="form">
+              <input id="chatInput" placeholder="Quel bus va à ENSA ?" />
+              <button id="chatBtn" type="button">Envoyer</button>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const API = 'http://localhost:3000';
+    const viewMeta = {
+      overview: ['Accueil', "Trouvez le bus, l'heure d'arrivée et le meilleur trajet à Beni Mellal."],
+      'live-map': ['Carte', 'Suivez les bus et les arrêts sur la carte de la ville.'],
+      eta: ['Arrivées IA', "Comparez l'arrivée classique avec la prédiction intelligente."],
+      stops: ['Arrêts', 'Parcourez les arrêts proches et consultez les arrivées.'],
+      search: ['Recherche', 'Trouvez rapidement une ligne ou un arrêt.'],
+      route: ['Itinéraire', 'Planifiez le meilleur trajet passager.'],
+      passenger: ['Mes trajets', 'Consultez vos favoris, votre historique et vos alertes.'],
+      chatbot: ['Assistant', 'Posez une question à l’assistant SmartBus.']
+    };
+
+    let buses = [];
+    let stops = [];
+    let map;
+    let stopLayer;
+    let busLayer;
+    let favoriteStops = JSON.parse(localStorage.getItem('smartbus_favorite_stops') || '[]');
+    let searchHistory = JSON.parse(localStorage.getItem('smartbus_search_history') || '[]');
+
+    const $ = (id) => document.getElementById(id);
+
+    async function getJson(path, options) {
+      const response = await fetch(`${API}${path}`, options);
+      if (!response.ok) throw new Error(`API ${response.status}`);
+      return response.json();
+    }
+
+    function setApiStatus(text, mode = 'ok') {
+      $('apiStatus').textContent = mode === 'ok' ? 'Disponible' : 'Indisponible';
+      $('lastUpdated').textContent = mode === 'ok' ? `En direct` : 'Service indisponible';
+      $('lastUpdated').className = `badge ${mode === 'ok' ? 'ok' : 'warn'}`;
+    }
+
+    function initMap() {
+      if (map) return;
+      map = L.map('map', { zoomControl: true }).setView([32.3373, -6.3498], 13);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      stopLayer = L.layerGroup().addTo(map);
+      busLayer = L.layerGroup().addTo(map);
+    }
+
+    function busIcon(delayed) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="marker bus ${delayed ? 'delayed' : ''}">Bus</div>`,
+        iconSize: [38, 38],
+        iconAnchor: [19, 19],
+        popupAnchor: [0, -18]
+      });
+    }
+
+    function stopIcon() {
+      return L.divIcon({
+        className: '',
+        html: '<div class="marker stop"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+        popupAnchor: [0, -10]
+      });
+    }
+
+    function renderMap() {
+      initMap();
+      stopLayer.clearLayers();
+      busLayer.clearLayers();
+
+      stops.forEach((stop) => {
+        L.marker([stop.lat, stop.lng], { icon: stopIcon() })
+          .addTo(stopLayer)
+          .bindPopup(`<strong>${stop.name}</strong><br>${stop.line} - ${stop.distance} m`)
+          .on('click', () => selectStop(stop));
+      });
+
+      buses.forEach((bus) => {
+        L.marker([bus.lat, bus.lng], { icon: busIcon(bus.status === 'delayed') })
+          .addTo(busLayer)
+          .bindPopup(`<strong>${bus.number}</strong><br>${bus.line} - ${bus.speed} km/h`);
+      });
+
+      const points = [
+        ...stops.map((stop) => [stop.lat, stop.lng]),
+        ...buses.map((bus) => [bus.lat, bus.lng])
+      ];
+      if (points.length) map.fitBounds(points, { padding: [26, 26], maxZoom: 14 });
+    }
+
+    function statusBadge(status) {
+      return status === 'delayed'
+        ? '<span class="badge warn">Retard</span>'
+        : '<span class="badge ok">À l’heure</span>';
+    }
+
+    function renderStats() {
+      const delayed = buses.filter((bus) => bus.status === 'delayed');
+      const lines = [...new Set(buses.map((bus) => bus.line))];
+
+      $('busCount').textContent = buses.length;
+      $('stopCount').textContent = stops.length;
+      $('delayCount').textContent = delayed.length;
+      $('lineCount').textContent = `${lines.length} lignes`;
+
+      $('fleetList').innerHTML = buses.map((bus) => `
+        <div class="row">
+          <div class="row-main">
+            <strong>${bus.number}</strong>
+            <p>Ligne ${bus.line} - ${bus.speed} km/h</p>
+          </div>
+          ${statusBadge(bus.status)}
+        </div>
+      `).join('');
+
+      const nearestStop = [...stops].sort((a, b) => a.distance - b.distance)[0];
+      const nextBus = buses[0];
+      $('overviewList').innerHTML = `
+        <div class="row"><div class="row-main"><strong>Arrêt le plus proche</strong><p>${nearestStop ? `${nearestStop.name} - à ${nearestStop.distance} m` : 'Aucun arrêt disponible'}</p></div><span class="badge">${nearestStop?.line || 'Ligne'}</span></div>
+        <div class="row"><div class="row-main"><strong>Prochain bus proche</strong><p>${nextBus ? `${nextBus.number} sur ${nextBus.line} à ${nextBus.speed} km/h` : 'Aucun bus disponible'}</p></div>${nextBus ? statusBadge(nextBus.status) : '<span class="badge">Attente</span>'}</div>
+        <div class="row"><div class="row-main"><strong>Condition de trajet</strong><p>${delayed.length ? "Des retards sont détectés. Vérifiez l'arrivée IA avant de sortir." : 'Le trafic semble normal. Bon moment pour partir.'}</p></div><span class="badge ${delayed.length ? 'warn' : 'ok'}">${delayed.length ? 'Retard' : 'Fluide'}</span></div>
+      `;
+    }
+
+    function renderStops() {
+      const html = stops.map((stop) => `
+        <div class="row">
+          <div class="row-main">
+            <strong>${stop.name}</strong>
+            <p>Ligne ${stop.line} - à ${stop.distance} m</p>
+          </div>
+          <div class="toolbar">
+            <button class="secondary" type="button" onclick="toggleFavoriteStop(${stop.id})">${favoriteStops.includes(stop.id) ? 'Favori' : 'Ajouter'}</button>
+            <button class="secondary" type="button" onclick="selectStopById(${stop.id})">Arrivée</button>
+          </div>
+        </div>
+      `).join('');
+      $('stopsList').innerHTML = html;
+      $('etaStopsList').innerHTML = html;
+    }
+
+    async function renderDashboard() {
+      const data = await getJson('/dashboard');
+      const favorites = stops.filter((stop) => favoriteStops.includes(stop.id));
+      $('dashboardList').innerHTML = `
+        <div class="row"><div class="row-main"><strong>Arrêts favoris</strong><p>${favorites.length ? favorites.map((stop) => stop.name).join(', ') : 'Ajoutez vos arrêts fréquents depuis la page Arrêts.'}</p></div><span class="badge">${favorites.length}</span></div>
+        <div class="row"><div class="row-main"><strong>Bus suivis</strong><p>${data.favoriteBuses.map((bus) => `${bus.number} ${bus.line}`).join(', ')}</p></div><span class="badge">${data.favoriteBuses.length}</span></div>
+        ${data.tripHistory.map((trip) => `<div class="row"><div class="row-main"><strong>${trip.title}</strong><p>${trip.date}</p></div><span class="badge">${trip.duration} min</span></div>`).join('')}
+        ${data.alerts.map((alert) => `<div class="row"><div class="row-main"><strong>${alert.type === 'delay' ? 'Retard' : 'Bus proche'}</strong><p>${alert.text}</p></div><span class="badge ${alert.type === 'delay' ? 'warn' : 'ok'}">${alert.type === 'delay' ? 'Retard' : 'Info'}</span></div>`).join('')}
+      `;
+    }
+
+    window.selectStopById = (id) => {
+      const stop = stops.find((item) => item.id === id);
+      if (stop) selectStop(stop);
+    };
+
+    window.toggleFavoriteStop = (id) => {
+      favoriteStops = favoriteStops.includes(id)
+        ? favoriteStops.filter((item) => item !== id)
+        : [...favoriteStops, id];
+      localStorage.setItem('smartbus_favorite_stops', JSON.stringify(favoriteStops));
+      renderStops();
+      renderDashboard();
+    };
+
+    async function selectStop(stop) {
+      const bus = buses.find((item) => item.line === stop.line) || buses[0];
+      const eta = await getJson(`/eta?busId=${bus.id}&stopId=${stop.id}`);
+      const prediction = await getJson(`/predict?distance=${stop.distance}&timeOfDay=${new Date().getHours()}`);
+      const diff = prediction.eta_ai - prediction.eta_classic;
+      $('etaPanel').innerHTML = `
+        <div class="grid-3">
+          <article class="card stat"><p>Arrivée classique</p><strong>${prediction.eta_classic}</strong><small>minutes</small></article>
+          <article class="card stat"><p>Arrivée IA</p><strong>${prediction.eta_ai}</strong><small>${prediction.reason}</small></article>
+          <article class="card stat"><p>Écart</p><strong>${diff > 0 ? '+' : ''}${diff}</strong><small>minutes</small></article>
+        </div>
+        <div class="row" style="margin-top: 14px;">
+          <div class="row-main">
+            <strong>${eta.busNumber} vers ${eta.stopName}</strong>
+            <p>Arrivée estimée dans ${eta.eta} min. Arrêt à ${stop.distance} m.</p>
+          </div>
+          ${eta.delayed ? '<span class="badge warn">Retard détecté</span>' : '<span class="badge ok">À l’heure</span>'}
+        </div>
+      `;
+      showView('eta');
+      setActiveNav('eta');
+    }
+
+    async function planRoute() {
+      const start = encodeURIComponent($('startInput').value);
+      const destination = encodeURIComponent($('destinationInput').value);
+      const plan = await getJson(`/route?start=${start}&destination=${destination}`);
+      $('routeResult').innerHTML = `
+        <div class="row">
+          <div class="row-main">
+            <strong>${plan.bestRoute}</strong>
+            <p>${plan.start} vers ${plan.destination}</p>
+          </div>
+          <span class="badge">${plan.duration} min / ${plan.transfers} correspondance(s)</span>
+        </div>
+        <div class="timeline">
+          ${plan.stops.map((stop) => `<div class="timeline-item"><span class="timeline-dot"></span><span>${stop}</span></div>`).join('')}
+        </div>
+      `;
+    }
+
+    async function runSearch() {
+      const query = $('searchInput').value.trim();
+      if (!query) {
+        $('searchResults').innerHTML = '<div class="empty-state"><strong>Recherche vide</strong><p>Saisissez une ligne ou un arrêt.</p></div>';
+        return;
+      }
+      const results = await getJson(`/search?q=${encodeURIComponent(query)}`);
+      saveSearch(query);
+      $('searchResults').innerHTML = results.length
+        ? results.map((item) => `<div class="row"><div class="row-main"><strong>${item.label}</strong><p>${item.type === 'stop' ? 'Arrêt' : 'Ligne'}</p></div><span class="badge">${item.type === 'stop' ? 'Arrêt' : 'Ligne'}</span></div>`).join('')
+        : '<div class="empty-state"><strong>Aucun résultat</strong><p>Essayez avec un autre arrêt ou une autre ligne.</p></div>';
+    }
+
+    function saveSearch(query) {
+      searchHistory = [query, ...searchHistory.filter((item) => item.toLowerCase() !== query.toLowerCase())].slice(0, 6);
+      localStorage.setItem('smartbus_search_history', JSON.stringify(searchHistory));
+      renderSearchHistory();
+    }
+
+    function renderSearchHistory() {
+      $('searchHistory').innerHTML = searchHistory.length
+        ? searchHistory.map((item) => `<button class="chip" type="button" onclick="runHistorySearch('${item.replaceAll("'", "\\'")}')">${item}</button>`).join('')
+        : '<span class="badge">Aucun historique</span>';
+    }
+
+    window.runHistorySearch = (query) => {
+      $('searchInput').value = query;
+      runSearch();
+    };
+
+    async function sendChat() {
+      const input = $('chatInput');
+      const message = input.value.trim() || 'Quel bus va à ENSA ?';
+      input.value = '';
+      $('chat').insertAdjacentHTML('beforeend', `<div class="bubble user">${message}</div>`);
+      const data = await getJson('/chatbot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message })
+      });
+      $('chat').insertAdjacentHTML('beforeend', `<div class="bubble">${data.reply}</div>`);
+      $('chat').scrollTop = $('chat').scrollHeight;
+    }
+
+    function setActiveNav(viewName) {
+      document.querySelectorAll('.nav button').forEach((item) => {
+        item.classList.toggle('active', item.dataset.view === viewName);
+      });
+    }
+
+    function showView(viewName) {
+      document.querySelectorAll('.view').forEach((view) => view.classList.remove('active'));
+      const view = document.getElementById(`view-${viewName}`);
+      if (view) view.classList.add('active');
+      const meta = viewMeta[viewName] || viewMeta.overview;
+      $('pageTitle').textContent = meta[0];
+      $('pageSubtitle').textContent = meta[1];
+      if (viewName === 'live-map' && map) {
+        setTimeout(() => map.invalidateSize(), 50);
+      }
+    }
+
+    async function load() {
+      try {
+        [buses, stops] = await Promise.all([getJson('/buses'), getJson('/stops')]);
+        renderStats();
+        renderMap();
+        renderStops();
+        await renderDashboard();
+        setApiStatus('Online');
+      } catch (error) {
+        setApiStatus('Offline', 'warn');
+        $('overviewList').innerHTML = `<div class="row"><div class="row-main"><strong>Service temporairement indisponible</strong><p>Les données en direct ne sont pas accessibles. Réessayez dans un moment.</p></div><span class="badge warn">Réessayer</span></div>`;
+      }
+    }
+
+    $('refreshBtn').onclick = load;
+    $('routeBtn').onclick = planRoute;
+    $('searchBtn').onclick = runSearch;
+    $('chatBtn').onclick = sendChat;
+    $('searchInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') runSearch();
+    });
+    $('chatInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') sendChat();
+    });
+
+    document.querySelectorAll('.nav button').forEach((button) => {
+      button.addEventListener('click', () => {
+        setActiveNav(button.dataset.view);
+        showView(button.dataset.view);
+      });
+    });
+
+    renderSearchHistory();
+    load();
+    setInterval(load, 5000);
+  </script>
+</body>
+</html>

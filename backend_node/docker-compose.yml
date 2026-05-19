@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: smartbus_postgis
+    environment:
+      POSTGRES_DB: smartbus_db
+      POSTGRES_USER: smartbus
+      POSTGRES_PASSWORD: smartbus123
+    ports:
+      - "55432:5432"
+    volumes:
+      - smartbus_postgis_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartbus -d smartbus_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  node_api:
+    build: .
+    container_name: smartbus_node_api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://smartbus:smartbus123@postgres:5432/smartbus_db
+      DB_SYNC_ALTER: "false"
+      SQL_LOGGING: "false"
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
+      FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  smartbus_postgis_data:
